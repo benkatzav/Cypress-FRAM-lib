@@ -424,7 +424,7 @@ int readFromFram(const char* device, const char* fileName, uint32_t speed, uint8
 
 int fastReadFromFram(const char* device, const char* fileName, uint32_t speed, uint8_t mode, uint16_t delay, uint8_t bits, size_t nbytes) {
 	int fd = -1, i = 0, j = 0;
-	uint8_t txbuf[PAGE_SIZE + BUFF_OFST] = {0}, rxbuf[PAGE_SIZE + BUFF_OFST] = {0};
+	uint8_t txbuf[PAGE_SIZE + BUFF_OFST + 1] = {0}, rxbuf[PAGE_SIZE + BUFF_OFST + 1] = {0};
 	uint32_t address = 0;
 	size_t read_count = 0, file_size = 0;
 	FILE *file = NULL;
@@ -454,12 +454,12 @@ int fastReadFromFram(const char* device, const char* fileName, uint32_t speed, u
 		txbuf[0] = FSTRD;	// Opcode for fast read memory data
 		setFramAddress(txbuf, address);
 
-		if(transferData(fd, txbuf, rxbuf, PAGE_SIZE + BUFF_OFST, delay, speed, bits)) {
+		if(transferData(fd, txbuf, rxbuf, PAGE_SIZE + BUFF_OFST + 1, delay, speed, bits)) {
 			return EXIT_FAILURE;		
 		}
 
 		j = BUFF_OFST + 1;
-		while (j < PAGE_SIZE + BUFF_OFST && nbytes > 0) {
+		while (j < PAGE_SIZE + BUFF_OFST + 1 && nbytes > 0) {
 			read_count = fwrite(&rxbuf[j], 1, 1, file);
 			nbytes--;
 			j++;
