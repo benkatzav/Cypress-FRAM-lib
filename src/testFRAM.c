@@ -42,7 +42,7 @@ int main(int argc, char *argv[]) {
 	printf("\n");
 	closeSpiDevice(fd);
 
-	// Write big buffer (buffer size 16KB) to Fram device and read it
+	// Write big buffer (buffer size is FRAM size) to Fram device and read it
 	fd = openAndConfigSpiDevice(device, SPEED_HZ, SPI_MODE);
 	char c = '1';
 	int counter = 0;
@@ -61,10 +61,10 @@ int main(int argc, char *argv[]) {
 	printf("\nbuffer created with chars: 1-8\t %d times\n", counter);
 	counter=0;
 
-	printf("\nWrite 16KB buffer to FRAM\n");
+	printf("\nWrite %d Bytes buffer to FRAM\n", FRAM_SIZE);
 	writeToFramOpenedFile(fd, SPEED_HZ, SPI_DELAY, BITS_PER_WORD, FRAM_SIZE, big_buffer);
 
-	printf("\nRead 16KB from FRAM into myfile.bin\n");
+	printf("\nRead %d Bytes from FRAM into myfile.bin\n",FRAM_SIZE);
 	// readFromFram(device, "myfile.bin", SPEED_HZ, SPI_MODE, SPI_DELAY, BITS_PER_WORD, FRAM_SIZE);
 	fastReadFromFram(device, "myfile.bin", SPEED_HZ, SPI_MODE, SPI_DELAY, BITS_PER_WORD, FRAM_SIZE);
 
@@ -83,10 +83,10 @@ int main(int argc, char *argv[]) {
 	}
 	printf("\n");
 
-	printf("\nWrite 16KB from myfile.bin to FRAM\n");
+	printf("\nWrite %d Bytes from myfile.bin to FRAM\n", FRAM_SIZE);
 	writeToFram(device, "myfile.bin", SPEED_HZ, SPI_MODE, SPI_DELAY, BITS_PER_WORD);
 
-	printf("\nRead 16KB from FRAM into buffer and print it\n");
+	printf("\nRead %d Bytes from FRAM into buffer and print it\n", FRAM_SIZE);
 	readOpenedFileFromFram(fd, SPEED_HZ, SPI_DELAY, BITS_PER_WORD, FRAM_SIZE, big_buffer_res);
 	for (int i=0; i<FRAM_SIZE; i++) {
 		printf("%d: char: %c\t",i,big_buffer_res[i]);
