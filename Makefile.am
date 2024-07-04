@@ -16,7 +16,6 @@ test_fram_out_CFLAGS = $(AM_CFLAGS)
 test_fram_out_SOURCES =
 test_fram_out_SOURCES += src/testFRAM.c
 
-
 #
 test_fram_out_INCLUDE_DIRS =
 test_fram_out_INCLUDE_DIRS += -I/$(srcdir)/../include
@@ -26,6 +25,28 @@ test_fram_out_CFLAGS += $(test_fram_out_INCLUDE_DIRS)
 
 test_fram_out_LDADD = libframlib.la
 
+#########################################
+#										#
+# create fram_htp_test.out		        #
+#										#
+#########################################
+
+bin_PROGRAMS += fram_htp_test.out
+
+fram_htp_test_out_CFLAGS = $(AM_CFLAGS)
+
+#
+fram_htp_test_out_SOURCES =
+fram_htp_test_out_SOURCES += src/framHtpTest.c
+
+#
+fram_htp_test_out_INCLUDE_DIRS =
+fram_htp_test_out_INCLUDE_DIRS += -I/$(srcdir)/../include
+
+#
+fram_htp_test_out_CFLAGS += $(fram_htp_test_out_INCLUDE_DIRS)
+
+fram_htp_test_out_LDADD = libframlib.la
 
 #########################################
 #										#

@@ -10,7 +10,7 @@ enum opcode {
 
 int main(int argc, char *argv[]) {
 		
-	const char* device = "/dev/spidev1.0";
+	const char* device = SPE_DEV;
 	const char* operation = argv[1];
 	int scenrio = -1;
 	char command[MAX_COMMAND_LENGTH] = {0};

@@ -12,7 +12,7 @@ int main(int argc, char *argv[]) {
 	int fd;
 	uint8_t res_id[3] = {0};
 	uint8_t rdsr = 0;	
-	const char* device = "/dev/spidev1.0";
+	const char* device = SPE_DEV;
 	uint8_t buffer[] = {'a','b','c','d','e','f'};
 	uint8_t buffer_res[PAGE_SIZE] = {0};
 	uint8_t big_buffer[FRAM_SIZE] = {0};

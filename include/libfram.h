@@ -11,6 +11,14 @@
 #include <unistd.h>
 #include <linux/spi/spidev.h>
 
+#ifndef SPE_DEV
+#define SPE_DEV "/dev/spidev1.0"
+#endif
+
+#ifndef FRAM_ID
+#define FRAM_ID "072EC2"
+#endif
+
 #ifndef SPI_MODE	// set to 4 for SPI_CS_HIGH (Active HIGH)
 #define SPI_MODE SPI_MODE_0
 #endif
