@@ -1,15 +1,14 @@
-#include <stdio.h>
-#include <string.h>
-#include <linux/spi/spidev.h>
-#include "../include/libfram.h"
-
-#define SPEED_HZ		40000000	// 40 Mhz
-#define SPI_DELAY 		0 			// 0 usecs
-#define BITS_PER_WORD	8 			// 8 bits
+#include <include/libfram.h>
 
 
 int main(int argc, char *argv[]) {
-	int size = 3;
+	struct spi_params prms = {
+		.mode = SPI_MODE,
+		.speed = SPEED_HZ,
+		.delay = SPI_DELAY,
+		.bits = BITS_PER_WORD,
+	};
+
 	int fd;
 	const char* device = SPE_DEV;
 	uint8_t buffer[] = {'h','t','p','t','e','s','t'};
@@ -18,42 +17,43 @@ int main(int argc, char *argv[]) {
 	uint8_t buffer_res[7] = {0};
 	uint8_t del_buffer[FRAM_SIZE] = {0};
 	uint8_t del_res[FRAM_SIZE] = {0};
+	uint32_t addr = 0;
 
-	readIDFram(device, SPEED_HZ, SPI_MODE, 10, SPI_DELAY, BITS_PER_WORD, res_id, size);
+	readIDFram(device, res_id, &prms);
 	sprintf(res_id_string, "%02X%02X%02X", res_id[0], res_id[1], res_id[2]);
 
 	// Write small buffer (buffer < 1024) to Fram device and read it
-	fd = openAndConfigSpiDevice(device, SPEED_HZ, SPI_MODE);
+	fd = openAndConfigSpiDevice(device, &prms);
 
 	// Write small buffer (7 bytes) into FRAM
-	writeToFramOpenedFile(fd, SPEED_HZ, SPI_DELAY, BITS_PER_WORD, 7, buffer);
+	writeToFramOpenedFile(fd, addr, 7, buffer, &prms);
 
 	// Reading 7 Bytes from FRAM into buffer
-	readOpenedFileFromFram(fd, SPEED_HZ, SPI_DELAY, BITS_PER_WORD, 7, buffer_res);
+	readOpenedFileFromFram(fd, addr, 7, buffer_res, &prms);
 
 	// deleting FRAM (writing ZEROs)
-	writeToFramOpenedFile(fd, SPEED_HZ, SPI_DELAY, BITS_PER_WORD, FRAM_SIZE, del_buffer);
+	writeToFramOpenedFile(fd, addr, FRAM_SIZE, del_buffer, &prms);
 
-	readOpenedFileFromFram(fd, SPEED_HZ, SPI_DELAY, BITS_PER_WORD, FRAM_SIZE, del_res);
+	readOpenedFileFromFram(fd, addr, FRAM_SIZE, del_res, &prms);
 
 	closeSpiDevice(fd);
 
 	if(strcmp(FRAM_ID,res_id_string) != 0)
 	{
 		printf("Fail: Invalid FRAM ID: %s\n", res_id_string);
-		return 0;
+		return 1;
 	}
 
 	if(strcmp(buffer,buffer_res) != 0)
 	{
 		printf("Fail: read/write from FRAM failed\n");
-		return 0;
+		return 1;
 	}
 
 	if(strcmp(del_buffer,del_res) != 0)
 	{
 		printf("Fail: delete FRAM failed\n");
-		return 0;
+		return 1;
 	}
 
 	printf("Pass\n");

@@ -5,12 +5,13 @@ static void initBuffers(uint8_t* txbuf, uint8_t* rxbuf);
 static int openSpiDevice(const char* device);
 static FILE* openFile(const char* fileName, const char* mode);
 static int configSpiDevice(int fd, uint32_t speed, uint8_t mode);
-static int transferData(int fd, uint8_t const *txbuf, uint8_t const *rxbuf, size_t len, uint16_t delay, uint32_t speed, uint8_t bits);
-static int writeEnableLatch(const char* device, uint32_t speed, uint8_t mode, size_t len, uint16_t delay, uint8_t bits);
-static int resetWriteEnableLatch(const char* device, uint32_t speed, uint8_t mode, size_t len, uint16_t delay, uint8_t bits);
+static int transferData(int fd, uint8_t const *txbuf, uint8_t const *rxbuf, size_t len, struct spi_params *prms);
+static int writeEnableLatch(const char* device, struct spi_params *prms);
+static int resetWriteEnableLatch(const char* device, struct spi_params *prms);
 static int setFramAddress(uint8_t* txbuf, uint32_t address);
 
-int openAndConfigSpiDevice(const char* device, uint32_t speed, uint8_t mode)
+
+int openAndConfigSpiDevice(const char* device, struct spi_params *prms)
 {
 	int fd = -1;
 
@@ -23,7 +24,7 @@ int openAndConfigSpiDevice(const char* device, uint32_t speed, uint8_t mode)
 	}
 
 	// Set SPI mode and speed
-	if (configSpiDevice(fd, speed, mode))
+	if (configSpiDevice(fd, prms->speed, prms->mode))
 	{
 		return EXIT_FAILURE;
 	}
@@ -31,12 +32,17 @@ int openAndConfigSpiDevice(const char* device, uint32_t speed, uint8_t mode)
 	return fd;
 }
 
-int readOpenedFileFromFram(const int fd, uint32_t speed, uint16_t delay, uint8_t bits, size_t nbytes, uint8_t *rxbuf)
+int readOpenedFileFromFram(const int fd, uint32_t address, size_t nbytes, uint8_t *rxbuf, struct spi_params *prms)
 {
+	if (FRAM_SIZE < address+nbytes)
+	{
+		printf("ERR: exceeded device limit\n");
+		return EXIT_FAILURE;
+	}
+
 	int i = 0;
 	uint8_t txbuf[PAGE_SIZE + BUFF_OFST] = { 0 };
 	uint8_t rxbuf_tmp[PAGE_SIZE + BUFF_OFST] = { 0 };
-	uint32_t address = 0;
 	size_t nbytes_tmp = 0;
 	nbytes_tmp = nbytes;
 
@@ -50,7 +56,7 @@ int readOpenedFileFromFram(const int fd, uint32_t speed, uint16_t delay, uint8_t
 		txbuf[0] = READ;                  // Opcode for read memory data
 		setFramAddress(txbuf, address);
 
-		if (transferData(fd, txbuf, rxbuf_tmp, PAGE_SIZE + BUFF_OFST, delay, speed, bits))
+		if (transferData(fd, txbuf, rxbuf_tmp, PAGE_SIZE + BUFF_OFST, prms))
 		{
 			return EXIT_FAILURE;
 		}
@@ -69,14 +75,19 @@ int readOpenedFileFromFram(const int fd, uint32_t speed, uint16_t delay, uint8_t
 	return EXIT_SUCCESS;
 }
 
-int writeToFramOpenedFile(const int fd, uint32_t speed, uint16_t delay, uint8_t bits, size_t nbytes, uint8_t *buffer)
+int writeToFramOpenedFile(const int fd, uint32_t address, size_t nbytes, uint8_t *buffer, struct spi_params *prms)
 {
+	if (FRAM_SIZE < address+nbytes)
+	{
+		printf("ERR: exceeded device limit\n");
+		return EXIT_FAILURE;
+	}
+
 	int i = 0, j = 0;
 	uint8_t txbuf[PAGE_SIZE + BUFF_OFST] = { 0 };
 	uint8_t rxbuf[PAGE_SIZE + BUFF_OFST] = { 0 };
 	uint8_t txbuf_for_latch[2] = { 0 };
 	uint8_t rxbuf_for_latch[2] = { 0 };
-	uint32_t address = 0;
 	size_t nbytes_tmp = 0;
 	nbytes_tmp = nbytes;
 
@@ -84,7 +95,7 @@ int writeToFramOpenedFile(const int fd, uint32_t speed, uint16_t delay, uint8_t 
 
 		// Send "Write enable" command
 		txbuf_for_latch[0] = WREN;
-		if(transferData(fd, txbuf_for_latch, rxbuf_for_latch, 1, delay, speed, bits)) {
+		if(transferData(fd, txbuf_for_latch, rxbuf_for_latch, 1, prms)) {
 			return EXIT_FAILURE;
 		}
 
@@ -98,7 +109,7 @@ int writeToFramOpenedFile(const int fd, uint32_t speed, uint16_t delay, uint8_t 
 			nbytes_tmp--;
 		}
 
-		if (transferData(fd, txbuf, rxbuf, PAGE_SIZE + BUFF_OFST, delay, speed, bits)) {
+		if (transferData(fd, txbuf, rxbuf, PAGE_SIZE + BUFF_OFST, prms)) {
 			return EXIT_FAILURE;
 		}
 
@@ -170,15 +181,15 @@ static int configSpiDevice(int fd, uint32_t speed, uint8_t mode) {
 	return EXIT_SUCCESS;
 }
 
-static int transferData(int fd, uint8_t const *txbuf, uint8_t const *rxbuf, size_t len, uint16_t delay, uint32_t speed, uint8_t bits) {
+static int transferData(int fd, uint8_t const *txbuf, uint8_t const *rxbuf, size_t len, struct spi_params *prms) {
 
 	struct spi_ioc_transfer transfer = {
 		.tx_buf = (unsigned long)txbuf,
 		.rx_buf = (unsigned long)rxbuf,
 		.len = len,
-		.delay_usecs = delay,
-		.speed_hz = speed,
-		.bits_per_word = bits,
+		.delay_usecs = prms->delay,
+		.speed_hz = prms->speed,
+		.bits_per_word = prms->bits,
 	};
 
 	if (ioctl(fd, SPI_IOC_MESSAGE(1), &transfer) < 0) {
@@ -196,7 +207,8 @@ static void initBuffers(uint8_t* txbuf, uint8_t* rxbuf) {
 	}
 }
 
-int readIDFram(const char* device, uint32_t speed, uint8_t mode, size_t len, uint16_t delay, uint8_t bits, uint8_t* res, int size) { 
+int readIDFram(const char* device, uint8_t* res, struct spi_params *prms) 
+{
 	int fd = -1;
 	uint8_t txbuf[10] = {0}, rxbuf[10] = {0};
 
@@ -207,17 +219,17 @@ int readIDFram(const char* device, uint32_t speed, uint8_t mode, size_t len, uin
 	}
 
 	// Set SPI mode and speed
-	if(configSpiDevice(fd, speed, mode)) {
+	if(configSpiDevice(fd, prms->speed, prms->mode)) {
 		return EXIT_FAILURE;
 	}
 
 	// Send "Read JEDEC ID" command
 	txbuf[0] = RDID;
-	if(transferData(fd, txbuf, rxbuf, len, delay, speed, bits)) {
+	if(transferData(fd, txbuf, rxbuf, 10, prms)) {
 		return EXIT_FAILURE;
 	}
 
-	for(int i=0; i<size; i++) {
+	for(int i=0; i<strlen(FRAM_ID)/2; i++) {
 		res[i] = rxbuf[ID_START_OFST + i];
 	}
 
@@ -225,7 +237,7 @@ int readIDFram(const char* device, uint32_t speed, uint8_t mode, size_t len, uin
 	return EXIT_SUCCESS;
 }
 
-int readStatusRegister(const char* device, uint32_t speed, uint8_t mode, size_t len, uint16_t delay, uint8_t bits, uint8_t* rdsr) {
+int readStatusRegister(const char* device, uint8_t* rdsr, struct spi_params *prms) {
 	int fd = -1;
 	uint8_t txbuf[2] = {0}, rxbuf[2] = {0};
 
@@ -236,13 +248,13 @@ int readStatusRegister(const char* device, uint32_t speed, uint8_t mode, size_t 
 	}
 
 	// Set SPI mode and speed
-	if(configSpiDevice(fd, speed, mode)) {
+	if(configSpiDevice(fd, prms->speed, prms->mode)) {
 		return EXIT_FAILURE;
 	}
 
 	// Send "Read Status Register (RDSR)" command
 	txbuf[0] = RDSR;
-	if(transferData(fd, txbuf, rxbuf, len, delay, speed, bits)) {
+	if(transferData(fd, txbuf, rxbuf, 2, prms)) {
 		return EXIT_FAILURE;
 	}
 
@@ -253,7 +265,7 @@ int readStatusRegister(const char* device, uint32_t speed, uint8_t mode, size_t 
 	return EXIT_SUCCESS;
 }
 
-static int writeEnableLatch(const char* device, uint32_t speed, uint8_t mode, size_t len, uint16_t delay, uint8_t bits) {
+static int writeEnableLatch(const char* device, struct spi_params *prms) {
 	int fd = -1;
 	uint8_t txbuf[2] = {0}, rxbuf[2] = {0};
 
@@ -264,13 +276,13 @@ static int writeEnableLatch(const char* device, uint32_t speed, uint8_t mode, si
 	}
 
 	// Set SPI mode and speed
-	if(configSpiDevice(fd, speed, mode)) {
+	if(configSpiDevice(fd, prms->speed, prms->mode)) {
 		return EXIT_FAILURE;
 	}
 
 	// Send "Write enable" command
 	txbuf[0] = WREN;
-	if(transferData(fd, txbuf, rxbuf, len, delay, speed, bits)) {
+	if(transferData(fd, txbuf, rxbuf, 1, prms)) {
 		return EXIT_FAILURE;
 	}
 
@@ -278,7 +290,7 @@ static int writeEnableLatch(const char* device, uint32_t speed, uint8_t mode, si
 	return EXIT_SUCCESS;
 }
 
-static int resetWriteEnableLatch(const char* device, uint32_t speed, uint8_t mode, size_t len, uint16_t delay, uint8_t bits) {
+static int resetWriteEnableLatch(const char* device, struct spi_params *prms) {
 	int fd = -1;
 	uint8_t txbuf[2] = {0}, rxbuf[2] = {0};
 
@@ -289,13 +301,13 @@ static int resetWriteEnableLatch(const char* device, uint32_t speed, uint8_t mod
 	}
 
 	// Set SPI mode and speed
-	if(configSpiDevice(fd, speed, mode)) {
+	if(configSpiDevice(fd, prms->speed, prms->mode)) {
 		return EXIT_FAILURE;
 	}
 
 	// Send "Reset write enable latch" command
 	txbuf[0] = WRDI;
-	if(transferData(fd, txbuf, rxbuf, len, delay, speed, bits)) {
+	if(transferData(fd, txbuf, rxbuf, 1, prms)) {
 		return EXIT_FAILURE;
 	}
 
@@ -303,10 +315,16 @@ static int resetWriteEnableLatch(const char* device, uint32_t speed, uint8_t mod
 	return EXIT_SUCCESS;
 }
 
-int writeToFram(const char* device, const char* fileName, uint32_t speed, uint8_t mode, uint16_t delay, uint8_t bits) {
+int writeToFram(const char* device, const char* fileName, uint32_t address, size_t nbytes, struct spi_params *prms) 
+{
+	if (FRAM_SIZE < address+nbytes)
+	{
+		printf("ERR: exceeded device limit\n");
+		return EXIT_FAILURE;
+	}
+
 	int fd = -1, i = 0, j = 0;
 	uint8_t txbuf[PAGE_SIZE + BUFF_OFST] = {0}, rxbuf[PAGE_SIZE + BUFF_OFST] = {0};
-	uint32_t address = 0;
 	size_t read_count = 0;
 	FILE *file = NULL;
 
@@ -323,17 +341,17 @@ int writeToFram(const char* device, const char* fileName, uint32_t speed, uint8_
 	}
 
 	// Set SPI mode and speed
-	if(configSpiDevice(fd, speed, mode)) {
+	if(configSpiDevice(fd, prms->speed, prms->mode)) {
 		return EXIT_FAILURE;
 	}
 
-	for (i=0; i<(FRAM_SIZE/PAGE_SIZE); i++) {
+	for (i=0; i<(nbytes/PAGE_SIZE); i++) {
 		if(feof(file)) {
 			break;
 		}
 
 		// Set write enable
-		if(writeEnableLatch(device, speed, mode, 1, delay, bits)) {
+		if(writeEnableLatch(device, prms)) {
 			return EXIT_FAILURE;		
 		}
 
@@ -346,7 +364,7 @@ int writeToFram(const char* device, const char* fileName, uint32_t speed, uint8_
 			j++;
 		}
 
-		if(transferData(fd, txbuf, rxbuf, j, delay, speed, bits)) {
+		if(transferData(fd, txbuf, rxbuf, j, prms)) {
 			return EXIT_FAILURE;		
 		}
 
@@ -362,10 +380,16 @@ int writeToFram(const char* device, const char* fileName, uint32_t speed, uint8_
 	return EXIT_SUCCESS;
 }
 
-int readFromFram(const char* device, const char* fileName, uint32_t speed, uint8_t mode, uint16_t delay, uint8_t bits, size_t nbytes) {
+int readFromFram(const char* device, const char* fileName, uint32_t address, size_t nbytes, struct spi_params *prms) 
+{
+	if (FRAM_SIZE < address+nbytes)
+	{
+		printf("ERR: exceeded device limit\n");
+		return EXIT_FAILURE;
+	}
+
 	int fd = -1, i = 0, j = 0;
 	uint8_t txbuf[PAGE_SIZE + BUFF_OFST] = {0}, rxbuf[PAGE_SIZE + BUFF_OFST] = {0};
-	uint32_t address = 0;
 	size_t read_count = 0, file_size = 0;
 	FILE *file = NULL;
 
@@ -382,7 +406,7 @@ int readFromFram(const char* device, const char* fileName, uint32_t speed, uint8
 	}
 
 	// Set SPI mode and speed
-	if(configSpiDevice(fd, speed, mode)) {
+	if(configSpiDevice(fd, prms->speed, prms->mode)) {
 		return EXIT_FAILURE;
 	}
 
@@ -394,7 +418,7 @@ int readFromFram(const char* device, const char* fileName, uint32_t speed, uint8
 		txbuf[0] = READ;	// Opcode for read memory data
 		setFramAddress(txbuf, address);
 
-		if(transferData(fd, txbuf, rxbuf, PAGE_SIZE + BUFF_OFST, delay, speed, bits)) {
+		if(transferData(fd, txbuf, rxbuf, PAGE_SIZE + BUFF_OFST, prms)) {
 			return EXIT_FAILURE;		
 		}
 
@@ -422,10 +446,9 @@ int readFromFram(const char* device, const char* fileName, uint32_t speed, uint8
 	return EXIT_SUCCESS;
 }
 
-int fastReadFromFram(const char* device, const char* fileName, uint32_t speed, uint8_t mode, uint16_t delay, uint8_t bits, size_t nbytes) {
+int fastReadFromFram(const char* device, const char* fileName, uint32_t address, size_t nbytes, struct spi_params *prms) {
 	int fd = -1, i = 0, j = 0;
 	uint8_t txbuf[PAGE_SIZE + BUFF_OFST + 1] = {0}, rxbuf[PAGE_SIZE + BUFF_OFST + 1] = {0};
-	uint32_t address = 0;
 	size_t read_count = 0, file_size = 0;
 	FILE *file = NULL;
 
@@ -442,7 +465,7 @@ int fastReadFromFram(const char* device, const char* fileName, uint32_t speed, u
 	}
 
 	// Set SPI mode and speed
-	if(configSpiDevice(fd, speed, mode)) {
+	if(configSpiDevice(fd, prms->speed, prms->mode)) {
 		return EXIT_FAILURE;
 	}
 
@@ -454,7 +477,7 @@ int fastReadFromFram(const char* device, const char* fileName, uint32_t speed, u
 		txbuf[0] = FSTRD;	// Opcode for fast read memory data
 		setFramAddress(txbuf, address);
 
-		if(transferData(fd, txbuf, rxbuf, PAGE_SIZE + BUFF_OFST + 1, delay, speed, bits)) {
+		if(transferData(fd, txbuf, rxbuf, PAGE_SIZE + BUFF_OFST + 1, prms)) {
 			return EXIT_FAILURE;		
 		}
 

@@ -1,21 +1,30 @@
 #include <include/libfram.h>
 
+
 #define MAX_COMMAND_LENGTH 100
 #define MAX_COMMAND_RESULT_LENGTH 20
-	
+
 enum opcode {
 	DSSWRITE = 0,
 	DSSREAD
 };
 
 int main(int argc, char *argv[]) {
-		
+	struct spi_params prms = {
+		.mode = SPI_MODE,
+		.speed = SPEED_HZ,
+		.delay = SPI_DELAY,
+		.bits = BITS_PER_WORD,
+	};
+
+	uint32_t addr = 0;
 	const char* device = SPE_DEV;
 	const char* operation = argv[1];
 	int scenrio = -1;
 	char command[MAX_COMMAND_LENGTH] = {0};
 	char res[MAX_COMMAND_RESULT_LENGTH] = {0};
 	FILE* pipe = NULL;
+
 
 	if(strcmp(operation,"WRITE") == 0)
 		scenrio = 0;
@@ -24,10 +33,10 @@ int main(int argc, char *argv[]) {
 
 	switch(scenrio) {
 		case DSSWRITE:
-			writeToFram(device, "kek.dss", 40000000, SPI_MODE_0, 0, 8);
+			writeToFram(device, "kek.dss", addr, FRAM_SIZE, &prms);
 			break;
 		case DSSREAD:
-			readFromFram(device, "kek.dss.DssInfo", 40000000, SPI_MODE_0, 0, 8, 64);
+			readFromFram(device, "kek.dss.DssInfo", addr, 64, &prms);
 
 			snprintf(command,sizeof(command),"decode_dss_descriptor -if kek.dss.DssInfo -fn cl");
 			system(command);
@@ -39,7 +48,7 @@ int main(int argc, char *argv[]) {
        			pclose(pipe);
     		}
 			
-			readFromFram(device, "kek.dss", 40000000, SPI_MODE_0, 0, 8,  64 + atoi(res));
+			readFromFram(device, "kek.dss", addr, 64 + atoi(res), &prms);
 			
 			snprintf(command,sizeof(command),"dd if=kek.dss of=kek bs=1 count=\"%d\" skip=64",atoi(res));
 			system(command);

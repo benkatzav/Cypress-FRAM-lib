@@ -19,14 +19,10 @@
 #define FRAM_ID "072EC2"
 #endif
 
-#ifndef SPI_MODE	// set to 4 for SPI_CS_HIGH (Active HIGH)
-#define SPI_MODE SPI_MODE_0
-#endif
-
 // Transmit buffer size = PAGE_SIZE + BUFF_OFST
 
 #ifndef BUFF_OFST	// OPCODE + ADDRESS SIZE (num of bytes)
-#define BUFF_OFST 3
+#define BUFF_OFST 4
 #endif
 
 #ifndef PAGE_SIZE
@@ -34,13 +30,35 @@
 #endif
 
 #ifndef ID_START_OFST
-#define ID_START_OFST 7
+#define ID_START_OFST 1
 #endif
 
 // FRAM SIZE: 0x4000 = 16KB, 0x100000 = 1024KB
 #ifndef FRAM_SIZE
-#define FRAM_SIZE 0x4000
+#define FRAM_SIZE 0x100000
 #endif
+
+// Set default SPI Parameters
+#ifndef SPI_MODE					// SPI MODE: Active low = 0, Active high = 4 (SPI_CS_HIGH)
+#define SPI_MODE SPI_MODE_0			// ACTIVE LOW
+#endif
+#ifndef SPEED_HZ					// SPI SPEED
+#define SPEED_HZ		40000000	// 40 Mhz
+#endif
+#ifndef SPI_DELAY 					// delay after the last bit transfer
+#define SPI_DELAY 		0 			// 0 usecs
+#endif
+#ifndef BITS_PER_WORD				// temporary override of the device's wordsize
+#define BITS_PER_WORD	8 			// 8 bits
+#endif
+
+// SPI parameters struct
+typedef struct spi_params {
+	uint8_t mode;
+	uint32_t speed;
+	uint16_t delay;
+	uint8_t bits;
+} spi_params;
 
 //Opcode commands for FRAM device
 enum OPCODE {
@@ -55,21 +73,21 @@ enum OPCODE {
 	RDID  = 0x9F  // Read device ID
 };
 
-int readIDFram(const char* device, uint32_t speed, uint8_t mode, size_t len, uint16_t delay, uint8_t bits, uint8_t* res, int size);
+int readIDFram(const char* device, uint8_t* res, struct spi_params *prms);
 
-int readStatusRegister(const char* device, uint32_t speed, uint8_t mode, size_t len, uint16_t delay, uint8_t bits, uint8_t* rdsr);
+int readStatusRegister(const char* device, uint8_t* rdsr, struct spi_params *prms);
 
-int readFromFram(const char* device, const char* fileName, uint32_t speed, uint8_t mode, uint16_t delay, uint8_t bits, size_t nbytes);
+int readFromFram(const char* device, const char* fileName, uint32_t address, size_t nbytes, struct spi_params *prms);
 
-int fastReadFromFram(const char* device, const char* fileName, uint32_t speed, uint8_t mode, uint16_t delay, uint8_t bits, size_t nbytes);
+int fastReadFromFram(const char* device, const char* fileName, uint32_t address, size_t nbytes, struct spi_params *prms);
 
-int writeToFram(const char* device, const char* fileName, uint32_t speed, uint8_t mode, uint16_t delay, uint8_t bits);
+int writeToFram(const char* device, const char* fileName, uint32_t address, size_t nbytes, struct spi_params *prms);
 
-int openAndConfigSpiDevice(const char* device, uint32_t speed, uint8_t mode);
+int openAndConfigSpiDevice(const char* device, struct spi_params *prms);
 
-int readOpenedFileFromFram(const int fd, uint32_t speed, uint16_t delay, uint8_t bits, size_t nbytes, uint8_t *rxbuf);
+int readOpenedFileFromFram(const int fd, uint32_t address, size_t nbytes, uint8_t *rxbuf, struct spi_params *prms);
 
-int writeToFramOpenedFile(const int fd, uint32_t speed, uint16_t delay, uint8_t bits, size_t nbytes, uint8_t *buffer);
+int writeToFramOpenedFile(const int fd, uint32_t address, size_t nbytes, uint8_t *buffer, struct spi_params *prms);
 
 void closeSpiDevice(const int fd);
 

@@ -67,7 +67,7 @@ fram_dss_app_out_INCLUDE_DIRS =
 fram_dss_app_out_INCLUDE_DIRS += -I/$(srcdir)/../include
 
 #
-fram_dss_app_out_CFLAGS += $(fram_dss_app_out_INCLUDE_DIRS)
+fram_dss_app_out_CFLAGS += $(fram_dss_app_out_INCLUDE_DIRS) -Wno-unused-result
 
 fram_dss_app_out_LDADD = libframlib.la
 
